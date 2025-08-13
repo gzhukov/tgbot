@@ -1,0 +1,242 @@
+definitions:
+  controller.ErrorResponse:
+    properties:
+      error:
+        example: Something went wrong
+        type: string
+    type: object
+  controller.SuccessResponse:
+    properties:
+      message:
+        example: Operation completed successfully
+        type: string
+      status:
+        example: success
+        type: string
+    type: object
+  controller.UpdateMessageStateRequest:
+    properties:
+      state:
+        type: string
+    required:
+    - state
+    type: object
+  entity.Message:
+    properties:
+      chat_id:
+        description: Chat ID in TG or channel name in MM
+        type: string
+      message_id:
+        description: Message ID
+        type: string
+      state:
+        description: Message state for duty work
+        type: string
+      text:
+        description: Message body
+        type: string
+    type: object
+  mattermost.ErrorResponse:
+    properties:
+      error:
+        example: Something went wrong
+        type: string
+    type: object
+  mattermost.SuccessResponse:
+    properties:
+      message:
+        example: Operation completed successfully
+        type: string
+      status:
+        example: success
+        type: string
+    type: object
+  mattermost.UpdateMessageStateContextRequest:
+    properties:
+      context:
+        description: Context struct
+        properties:
+          message_id:
+            description: Mattermost Post ID
+            type: string
+          state:
+            description: Message state
+            type: string
+        type: object
+    required:
+    - context
+    type: object
+info:
+  contact:
+    email: zjukebox@gmail.com
+    name: Gleb Zhukov
+  description: API for handle messages.
+  title: Duty Bot Api
+  version: "1.0"
+paths:
+  /mattermost/update-message-state:
+    post:
+      consumes:
+      - application/json
+      description: Update message state in database and mark message in mm with emoji
+      parameters:
+      - description: Update Message State Context
+        in: body
+        name: context
+        required: true
+        schema:
+          $ref: '#/definitions/mattermost.UpdateMessageStateContextRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/mattermost.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/mattermost.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/mattermost.ErrorResponse'
+      summary: Update mm message state
+      tags:
+      - mattermost
+  /messages:
+    get:
+      description: Retrieves all messages from the database
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/entity.Message'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/controller.ErrorResponse'
+      summary: Get all messages
+      tags:
+      - messages
+    post:
+      consumes:
+      - application/json
+      description: Adds a new message to the database
+      parameters:
+      - description: Message to create
+        in: body
+        name: message
+        required: true
+        schema:
+          $ref: '#/definitions/entity.Message'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/controller.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/controller.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/controller.ErrorResponse'
+      summary: Create a new message
+      tags:
+      - messages
+  /messages/{messageID}:
+    delete:
+      description: Deletes a specific message by its ID
+      parameters:
+      - description: Message ID
+        example: '"550e8400-e29b-41d4-a716-446655440000"'
+        in: path
+        name: messageID
+        required: true
+        type: string
+      responses:
+        "204":
+          description: Message deleted successfully
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/controller.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/controller.ErrorResponse'
+      summary: Delete a message
+      tags:
+      - messages
+    get:
+      description: Retrieves a specific message by its ID
+      parameters:
+      - description: Message ID
+        example: '"550e8400-e29b-41d4-a716-446655440000"'
+        in: path
+        name: messageID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/entity.Message'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/controller.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/controller.ErrorResponse'
+      summary: Get a message by ID
+      tags:
+      - messages
+  /messages/{messageID}/state:
+    put:
+      consumes:
+      - application/json
+      description: Updates the state of a specific message
+      parameters:
+      - description: Message ID
+        example: '"550e8400-e29b-41d4-a716-446655440000"'
+        in: path
+        name: messageID
+        required: true
+        type: string
+      - description: New state
+        in: body
+        name: input
+        required: true
+        schema:
+          $ref: '#/definitions/controller.UpdateMessageStateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/controller.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/controller.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/controller.ErrorResponse'
+      summary: Update message state
+      tags:
+      - messages
+swagger: "2.0"

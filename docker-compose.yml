@@ -1,0 +1,8 @@
+services:
+  durty-boy:
+    build: ./
+    command: ./durty-boy
+    ports:
+      - 8000:8000
+    environment:
+      - TG_BOT_TOKEN=qwerty

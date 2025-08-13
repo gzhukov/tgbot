@@ -1,0 +1,12 @@
+--
+db_file: db.duckdb
+runner: mattermost
+callback_url: http://localhost:8888
+listen_address: 0.0.0.0:8888
+telegram:
+    token: <token>
+mattermost:
+    token: <token>
+    team_name: MyTeam
+    channel: monitoring
+    server: http://localhost:8065
