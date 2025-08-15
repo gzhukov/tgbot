@@ -1,12 +1,14 @@
 package tg
 
 import (
-	"bytes"
-	"encoding/json"
+	"context"
+	"encoding/base64"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +17,8 @@ import (
 	"github.com/PaulSonOfLars/gotgbot/v2/ext"
 	"github.com/PaulSonOfLars/gotgbot/v2/ext/handlers"
 	"github.com/adhocore/gronx"
+
+	"github.com/sashabaranov/go-openai"
 
 	"github.com/gzhukov/duty_bot/internal/calendar"
 	"github.com/gzhukov/duty_bot/internal/database"
@@ -80,6 +84,9 @@ func (ta *TelegramApp) Run() (err error) {
 	deepseekCmd := gotgbot.BotCommand{Command: "deepseek", Description: "Request deepseek"}
 	dispatcher.AddHandler(handlers.NewCommand("deepseek", ta.deepseek))
 
+	deeppicCmd := gotgbot.BotCommand{Command: "deeppic", Description: "Request deepseek pic recognise"}
+	dispatcher.AddHandler(handlers.NewCommand("deeppic", ta.deeppic))
+
 	commands := []gotgbot.BotCommand{
 		helpCmd,
 		markCmd,
@@ -89,6 +96,7 @@ func (ta *TelegramApp) Run() (err error) {
 		remindCmd,
 		whoIsDutyCmd,
 		deepseekCmd,
+		deeppicCmd,
 	}
 
 
@@ -348,86 +356,116 @@ func (ta *TelegramApp) deepseek(b *gotgbot.Bot, ctx *ext.Context) error {
 	message := ctx.Message.ReplyToMessage
 
 	deepseekApiKey := ta.config.DeepSeekApiKey
-	deepseekUrl := "https://api.deepseek.com/chat/completions"
 
-	type ChatMessage struct {
-		Role    string `json:"role"`    // "system", "user", or "assistant"
-		Content string `json:"content"` // the actual message content
-	}
-
-	type ChatRequest struct {
-		Model    string        `json:"model"`    // e.g., "gpt-3.5-turbo"
-		Messages []ChatMessage `json:"messages"` // conversation history
-	}
-
-	type ChatResponse struct {
-		ID      string `json:"id"`
-		Object  string `json:"object"`
-		Choices []struct {
-			Message struct {
-				Role string `json:"role"`
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-	}
-
-	requestData := ChatRequest{
-		Model: "deepseek-chat",
-		Messages: []ChatMessage{
-			{
-				Role:    "user",
-				Content: message.Text,
-			},
-		},
-	}
-
-	// Marshal the request data to JSON
-	requestBody, err := json.Marshal(requestData)
+	answer, err := utils.DeepSeekRequest(deepseekApiKey, message.Text)
 	if err != nil {
-		fmt.Println("Error marshaling request:", err)
-		return err
+		return nil
 	}
 
-	// Create a new HTTP request
-	req, err := http.NewRequest(
-		"POST", 
-		deepseekUrl, 
-		bytes.NewBuffer(requestBody),
-	)
-	if err != nil {
-		fmt.Println("Error creating request:", err)
-		return err
+	sendMessage(b, ctx.Update.Message.Chat.Id, answer)
+	return nil
+}
+
+func (ta *TelegramApp) deeppic(b *gotgbot.Bot, ctx *ext.Context) error {
+	message := ctx.Message.ReplyToMessage
+
+	if message == nil || len(message.Photo) == 0 {
+		return nil
 	}
 
-	// Set headers
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer " + deepseekApiKey)
+	// Берем фото с самым высоким разрешением (последний элемент в массиве)
+	photo := message.Photo[len(message.Photo)-1]
 
-	// Send the request
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	file, err := b.GetFile(photo.FileId, nil)
 	if err != nil {
-		fmt.Println("Error sending request:", err)
-		return err
+		return fmt.Errorf("failed to get file info: %w", err)
+	}
+
+	fileBytes, err := ta.downloadFileByPath(file.FilePath)
+	if err != nil {
+		return fmt.Errorf("failed to download file: %w", err)
+	}
+
+	downloadDir, err := os.MkdirTemp("/tmp", "")
+	if err != nil {
+		return fmt.Errorf("failed to create download directory: %w", err)
+	}
+
+	filePath := filepath.Join(downloadDir, photo.FileId+".jpg")
+	if err := os.WriteFile(filePath, fileBytes, 0644); err != nil {
+		return fmt.Errorf("failed to save file: %w", err)
+	}
+
+	imageDescription, err := ta.describeMeme(filePath)
+	if err != nil {
+		return fmt.Errorf("failed to recognize image: %w", err)
+	}
+
+	deepseekApiKey := ta.config.DeepSeekApiKey
+	answer, err := utils.DeepSeekRequest(deepseekApiKey, "Опиши смешно на русском языке мем, который другая нейросеть описала как: " + imageDescription)
+	if err != nil {
+		return nil
+	}
+
+	sendMessage(b, ctx.Update.Message.Chat.Id, answer)
+
+	return nil
+}
+
+func (ta *TelegramApp) downloadFileByPath(filePath string) ([]byte, error) {
+	url := fmt.Sprintf("https://api.telegram.org/file/bot%s/%s",  ta.config.Telegram.Token, filePath)
+	println(url)
+	resp, err := http.Get(url)
+	if err != nil {
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	// Read the response
-	body, err := ioutil.ReadAll(resp.Body)
+	return io.ReadAll(resp.Body)
+}
+
+func (ta *TelegramApp) describeMeme(filePath string) (string, error) {
+	imageBytes, err := os.ReadFile(filePath)
 	if err != nil {
-		fmt.Println("Error reading response:", err)
-		return err
+		log.Fatal("Error reading image file:", err)
+	}
+	imageBase64 := base64.StdEncoding.EncodeToString(imageBytes)
+
+	config := openai.DefaultConfig("")
+	config.BaseURL = "http://localhost:11434/v1"
+
+	client := openai.NewClientWithConfig(config)
+
+	resp, err := client.CreateChatCompletion(
+		context.Background(),
+		openai.ChatCompletionRequest{
+			Model: "llava:13b",
+			Messages: []openai.ChatCompletionMessage{
+				{
+					Role:    openai.ChatMessageRoleUser,
+					MultiContent: []openai.ChatMessagePart{
+						{
+							Type: openai.ChatMessagePartTypeText,
+							Text: "What is in this picture?",
+						},
+						{
+							Type: openai.ChatMessagePartTypeImageURL,
+							ImageURL: &openai.ChatMessageImageURL{
+								URL:    fmt.Sprintf("data:image/jpeg;base64,%s", imageBase64),
+							},
+						},
+					},
+				},
+			},
+		},
+	)
+
+	if err != nil {
+		fmt.Printf("ChatCompletion error: %v\n", err)
+		return "", err
 	}
 
-	var response ChatResponse
-	err = json.Unmarshal(body, &response)
-	if err != nil {
-		fmt.Println("Error unmarshaling response:", err)
-		fmt.Println("Raw response:", string(body))
-		return err
-	}
-
-	sendMessage(b, ctx.Update.Message.Chat.Id, response.Choices[0].Message.Content)
-
-	return nil
+	answer := resp.Choices[0].Message.Content
+	log.Println(answer)
+	return answer, nil
 }
