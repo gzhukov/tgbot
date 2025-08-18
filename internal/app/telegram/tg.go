@@ -459,10 +459,10 @@ func (ta *TelegramApp) describeMeme(filePath string) (string, error) {
 
 	imageBase64 := base64.StdEncoding.EncodeToString(imageBytes)
 
-	config := openai.DefaultConfig("")
+	// config := openai.DefaultConfig("")
 	// config.BaseURL = "http://localhost:11434/v1"
 
-	client := openai.NewClientWithConfig(config)
+	client := openai.NewClient(ta.config.OpenAiKey)
 
 	resp, err := client.CreateChatCompletion(
 		context.Background(),

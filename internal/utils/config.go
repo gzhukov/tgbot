@@ -33,6 +33,7 @@ type Config struct {
 	} `yaml:"mattermost"`
 	Calendar Calendar `yaml:"calendar"`
 	DeepSeekApiKey string `yaml:"deepseek_api_key"`
+	OpenAiKey string `yaml:"openai_key"`
 }
 
 

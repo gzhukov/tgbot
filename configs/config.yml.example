@@ -10,3 +10,5 @@ mattermost:
     team_name: MyTeam
     channel: monitoring
     server: http://localhost:8065
+deepseek_api_key: sk-000
+openai_key: sk-proj-000
