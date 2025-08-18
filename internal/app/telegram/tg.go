@@ -426,15 +426,15 @@ func (ta *TelegramApp) deeppic(b *gotgbot.Bot, ctx *ext.Context) error {
 		return fmt.Errorf("failed to recognize image: %w", err)
 	}
 
-	deepseekApiKey := ta.config.DeepSeekApiKey
-	answer, err := utils.DeepSeekRequest(
-		deepseekApiKey,
-		"Опиши мем на русском языке, который другая нейросеть описала как: " + imageDescription)
-	if err != nil {
-		return nil
-	}
+	// deepseekApiKey := ta.config.DeepSeekApiKey
+	// answer, err := utils.DeepSeekRequest(
+	// 	deepseekApiKey,
+	// 	"Опиши мем на русском языке, который другая нейросеть описала как: " + imageDescription)
+	// if err != nil {
+	// 	return nil
+	// }
 
-	sendMessage(b, ctx.Update.Message.Chat.Id, answer)
+	sendMessage(b, ctx.Update.Message.Chat.Id, imageDescription)
 
 	return nil
 }
@@ -460,21 +460,21 @@ func (ta *TelegramApp) describeMeme(filePath string) (string, error) {
 	imageBase64 := base64.StdEncoding.EncodeToString(imageBytes)
 
 	config := openai.DefaultConfig("")
-	config.BaseURL = "http://localhost:11434/v1"
+	// config.BaseURL = "http://localhost:11434/v1"
 
 	client := openai.NewClientWithConfig(config)
 
 	resp, err := client.CreateChatCompletion(
 		context.Background(),
 		openai.ChatCompletionRequest{
-			Model: "llama3.2-vision:latest",
+			Model: "gpt-4.1",
 			Messages: []openai.ChatCompletionMessage{
 				{
 					Role:    openai.ChatMessageRoleUser,
 					MultiContent: []openai.ChatMessagePart{
 						{
 							Type: openai.ChatMessagePartTypeText,
-							Text: "Describe image",
+							Text: "Опиши мем с картинки",
 						},
 						{
 							Type: openai.ChatMessagePartTypeImageURL,
