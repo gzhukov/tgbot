@@ -5,7 +5,7 @@ go 1.23.0
 toolchain go1.24.2
 
 require (
-	github.com/PaulSonOfLars/gotgbot/v2 v2.0.0-rc.28
+	github.com/PaulSonOfLars/gotgbot/v2 v2.0.0-rc.33
 	github.com/adhocore/gronx v1.8.1
 	github.com/alexflint/go-arg v1.5.1
 	github.com/apognu/gocal v0.9.1

@@ -58,49 +58,73 @@ func (ta *TelegramApp) Run() (err error) {
 		},
 		MaxRoutines: ext.DefaultMaxRoutines,
 	})
+
 	updater := ext.NewUpdater(dispatcher, nil)
 
 	helpCmd := gotgbot.BotCommand{Command: "help", Description: "Show help"}
 	dispatcher.AddHandler(handlers.NewCommand("help", ta.help))
 
-	markCmd := gotgbot.BotCommand{Command: "mark", Description: "Mark message with emoji"}
-	dispatcher.AddHandler(handlers.NewCommand("mark", ta.markMessage))
+    // dispatcher.AddHandler(handlers.NewMessage(
+    //     nil,
+    //     func(b *gotgbot.Bot, ctx *ext.Context) error {
+    //         chatId := ctx.EffectiveChat.Id
+    //         _, err := ctx.EffectiveMessage.Reply(
+    //             b,
+    //             fmt.Sprintf("Chat ID: %d", chatId),
+    //             nil,
+    //         )
+    //         return err
+    //     },
+    // ))
 
-	saveCmd := gotgbot.BotCommand{Command: "save", Description: "Save message to DB"}
-	dispatcher.AddHandler(handlers.NewCommand("save", ta.saveMessage))
+    // dispatcher.AddHandler(handlers.NewMessage(
+    //     nil, func(b *gotgbot.Bot, ctx *ext.Context) error {
+    //         log.Printf("Received message: %+v", ctx.Message)
+    //         return nil
+    //     },
+    // ))
 
-	resolveCmd := gotgbot.BotCommand{Command: "resolve", Description: "Mark message as resolved"}
-	dispatcher.AddHandler(handlers.NewCommand("resolve", ta.resolveMessage))
 
-	listCmd := gotgbot.BotCommand{Command: "list", Description: "Show all messages from DB"}
-	dispatcher.AddHandler(handlers.NewCommand("list", ta.listMessages))
 
-	remindCmd := gotgbot.BotCommand{Command: "remind", Description: "Will remind this message. Formad: [CRON] [Date/Time in human format|CRON-EXP]"}
-	dispatcher.AddHandler(handlers.NewCommand("remind", ta.remindIn))
-
-	whoIsDutyCmd := gotgbot.BotCommand{Command: "who_is_duty", Description: "Return who is on duty today. You can specify 'Date/Time' in human format"}
-	dispatcher.AddHandler(handlers.NewCommand("who_is_duty", ta.whoIsDuty))
-
-	deepseekCmd := gotgbot.BotCommand{Command: "deepseek", Description: "Request deepseek"}
-	dispatcher.AddHandler(handlers.NewCommand("deepseek", ta.deepseek))
+//	markCmd := gotgbot.BotCommand{Command: "mark", Description: "Mark message with emoji"}
+//	dispatcher.AddHandler(handlers.NewCommand("mark", ta.markMessage))
+//
+//	saveCmd := gotgbot.BotCommand{Command: "save", Description: "Save message to DB"}
+//	dispatcher.AddHandler(handlers.NewCommand("save", ta.saveMessage))
+//
+//	resolveCmd := gotgbot.BotCommand{Command: "resolve", Description: "Mark message as resolved"}
+//	dispatcher.AddHandler(handlers.NewCommand("resolve", ta.resolveMessage))
+//
+//	listCmd := gotgbot.BotCommand{Command: "list", Description: "Show all messages from DB"}
+//	dispatcher.AddHandler(handlers.NewCommand("list", ta.listMessages))
+//
+//	remindCmd := gotgbot.BotCommand{Command: "remind", Description: "Will remind this message. Formad: [CRON] [Date/Time in human format|CRON-EXP]"}
+//	dispatcher.AddHandler(handlers.NewCommand("remind", ta.remindIn))
+//
+//	whoIsDutyCmd := gotgbot.BotCommand{Command: "who_is_duty", Description: "Return who is on duty today. You can specify 'Date/Time' in human format"}
+//	dispatcher.AddHandler(handlers.NewCommand("who_is_duty", ta.whoIsDuty))
+//
+//	deepseekCmd := gotgbot.BotCommand{Command: "deepseek", Description: "Request deepseek"}
+//	dispatcher.AddHandler(handlers.NewCommand("deepseek", ta.deepseek))
 
 	deeppicCmd := gotgbot.BotCommand{Command: "deeppic", Description: "Request deepseek pic recognise"}
 	dispatcher.AddHandler(handlers.NewCommand("deeppic", ta.deeppic))
 
 	commands := []gotgbot.BotCommand{
 		helpCmd,
-		markCmd,
-		saveCmd,
-		resolveCmd,
-		listCmd,
-		remindCmd,
-		whoIsDutyCmd,
-		deepseekCmd,
+//		markCmd,
+//		saveCmd,
+//		resolveCmd,
+//		listCmd,
+//		remindCmd,
+//		whoIsDutyCmd,
+//		deepseekCmd,
 		deeppicCmd,
 	}
 
 
 	bot.SetMyCommands(commands, nil)
+
 	// Start receiving updates.
 	err = updater.StartPolling(bot, &ext.PollingOpts{
 		DropPendingUpdates: true,
@@ -160,6 +184,7 @@ func (ta *TelegramApp) help(b *gotgbot.Bot, ctx *ext.Context) error {
 		cmd_str += fmt.Sprintf("/%s: %s\n", cmd.Command, cmd.Description)
 	}
 
+	ctx.EffectiveMessage.Reply(b, "Command received!", nil)
 	message := fmt.Sprintf("Hello, I'm @%s. Available commands:\n%s", b.User.Username, cmd_str)
 	sendMessage(b, ctx.Update.Message.Chat.Id, message)
 	return nil
@@ -402,7 +427,9 @@ func (ta *TelegramApp) deeppic(b *gotgbot.Bot, ctx *ext.Context) error {
 	}
 
 	deepseekApiKey := ta.config.DeepSeekApiKey
-	answer, err := utils.DeepSeekRequest(deepseekApiKey, "Опиши смешно на русском языке мем, который другая нейросеть описала как: " + imageDescription)
+	answer, err := utils.DeepSeekRequest(
+		deepseekApiKey,
+		"Опиши мем на русском языке, который другая нейросеть описала как: " + imageDescription)
 	if err != nil {
 		return nil
 	}
@@ -429,6 +456,7 @@ func (ta *TelegramApp) describeMeme(filePath string) (string, error) {
 	if err != nil {
 		log.Fatal("Error reading image file:", err)
 	}
+
 	imageBase64 := base64.StdEncoding.EncodeToString(imageBytes)
 
 	config := openai.DefaultConfig("")
@@ -439,14 +467,14 @@ func (ta *TelegramApp) describeMeme(filePath string) (string, error) {
 	resp, err := client.CreateChatCompletion(
 		context.Background(),
 		openai.ChatCompletionRequest{
-			Model: "llava:13b",
+			Model: "llama3.2-vision:latest",
 			Messages: []openai.ChatCompletionMessage{
 				{
 					Role:    openai.ChatMessageRoleUser,
 					MultiContent: []openai.ChatMessagePart{
 						{
 							Type: openai.ChatMessagePartTypeText,
-							Text: "What is in this picture?",
+							Text: "Describe image",
 						},
 						{
 							Type: openai.ChatMessagePartTypeImageURL,
@@ -465,7 +493,7 @@ func (ta *TelegramApp) describeMeme(filePath string) (string, error) {
 		return "", err
 	}
 
-	answer := resp.Choices[0].Message.Content
-	log.Println(answer)
-	return answer, nil
+	imageDescription := resp.Choices[0].Message.Content
+	log.Println(imageDescription)
+	return imageDescription, nil
 }
